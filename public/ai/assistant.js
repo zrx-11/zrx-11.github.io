@@ -1,4 +1,4 @@
-/* 拾光小助手 · 前端对话组件（OpenAI 兼容流式接口，经 Worker 转发） */
+/* 拾光小助手 · 前端对话组件（OpenAI 兼容流式接口，支持浏览器直连） */
 (function () {
   'use strict';
   if (window.__SG_AI_MOUNTED__) return;
@@ -6,6 +6,8 @@
 
   var cfg = window.SG_AI || {};
   var ENDPOINT = (cfg.endpoint || '').trim();
+  var MODEL = (cfg.model || 'deepseek-flash').trim();
+  var KEY = (cfg.key || '').trim();
 
   var STARTERS = [
     '哪个月聊得最多？',
@@ -236,10 +238,19 @@
       var controller = new AbortController();
       state.controller = controller;
       var timeout = setTimeout(function () { controller.abort(); }, 90000);
-      var payload = { messages: [{ role: 'system', content: systemPrompt() }].concat(state.history.slice(-12)) };
+      var payload = {
+        model: MODEL,
+        messages: [{ role: 'system', content: systemPrompt() }].concat(state.history.slice(-12)),
+        stream: true,
+        reasoning_effort: 'none',
+        temperature: 0.8,
+        max_tokens: 900
+      };
+      var headers = { 'Content-Type': 'application/json' };
+      if (KEY) headers['Authorization'] = 'Bearer ' + KEY;
       return fetch(ENDPOINT, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: headers,
         body: JSON.stringify(payload),
         signal: controller.signal
       }).then(function (res) {
