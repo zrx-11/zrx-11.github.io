@@ -18,6 +18,7 @@ try{
   if(ok){ document.documentElement.classList.add("unlocked"); localStorage.setItem("sg-chat-unlocked","1"); }
 }catch(e){}
 </script>
+<link rel="stylesheet" href="/ai/assistant.css" />
 </head>
 <body>
 <div id="gate">
@@ -191,4 +192,6 @@ try{
 </section>
 
 <script src="gate.js"></script>
+<script src="/ai/config.js"></script>
+<script src="/ai/assistant.js" defer></script>
 </body></html>

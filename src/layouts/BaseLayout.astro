@@ -4,6 +4,7 @@ import { STORAGE_KEYS, STORAGE_ROOT_KEYS, STORE_SCHEMA_VERSION } from '../consta
 import '../styles/global.css';
 import PasswordGuard from '../components/PasswordGuard.astro';
 import Toast from '../components/Toast.astro';
+import AiAssistant from '../components/AiAssistant.astro';
 import type { LocaleMessages } from '../i18n/utils';
 import { DEFAULT_LOCALE, getLocalePath, type LocaleCode } from '../i18n/locales';
 
@@ -319,6 +320,7 @@ const buildTime = new Date().toISOString();
   <body>
     <PasswordGuard config={config.passwordConfig} messages={messages} />
     <slot />
+    <AiAssistant />
     <Toast />
   </body>
 </html>
