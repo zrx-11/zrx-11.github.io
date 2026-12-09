@@ -116,7 +116,12 @@
     "noIndex": true
   },
   "passwordConfig": {
-    "enabled": false,
-    "password": ""
+    "enabled": true,
+    "password": "zrx",
+    "passwords": [
+      "gy"
+    ],
+    "hint": "输入名字缩写：他的，或她的",
+    "successMessage": "欢迎回来 ❤️"
   }
 }

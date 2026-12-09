@@ -97,3 +97,30 @@ footer{padding:26px 0 60px;font-size:11px;color:#A79C8E;display:flex;justify-con
 @media (max-width:640px){.hero{min-height:auto;padding:52px 24px 44px}}
 @media (max-width:420px){.g3{grid-template-columns:1fr 1fr}.heat{grid-template-columns:30px repeat(24,minmax(0,1fr));gap:1.5px;font-size:8.5px}.heat .cell{height:11px}}
 @media (prefers-reduced-motion:reduce){.scroll-hint i{animation:none}}
+
+/* ── 密码门 ── */
+html:not(.unlocked) body{overflow:hidden}
+#gate{position:fixed;inset:0;z-index:9990;display:flex;align-items:center;justify-content:center;padding:24px;
+  background:
+    radial-gradient(120% 70% at 8% -12%, rgba(176,133,84,.16), transparent 58%),
+    radial-gradient(80% 60% at 104% 4%, rgba(176,74,60,.08), transparent 60%),
+    var(--bg)}
+html.unlocked #gate{display:none}
+.gate-card{width:100%;max-width:340px;text-align:center;padding:8px 4px}
+.gate-seal{width:52px;height:52px;margin:0 auto 20px;border:1px solid var(--acc);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;color:var(--acc);font-family:"Noto Serif SC",serif;font-size:20px}
+.gate-card h1{font-family:"Noto Serif SC",serif;font-size:25px;font-weight:600;letter-spacing:.12em;margin:0}
+.gate-sub{font-size:12px;color:var(--muted);letter-spacing:.16em;margin:10px 0 28px}
+#gate-form{display:flex;gap:8px}
+#gate-input{flex:1;min-width:0;padding:12px 14px;border:1px solid var(--line);background:rgba(255,255,255,.55);
+  border-radius:2px;font:inherit;font-size:14px;color:var(--ink);outline:none;letter-spacing:.12em}
+#gate-input:focus{outline:none;border-color:var(--acc);background:#fff;box-shadow:0 0 0 2px rgba(176,74,60,.12)}
+#gate-input:focus-visible{outline:none}
+#gate-form button{padding:0 18px;border:0;border-radius:2px;background:var(--acc);color:#FBF8F2;
+  font:inherit;font-size:13px;letter-spacing:.14em;cursor:pointer;transition:.25s}
+#gate-form button:hover{background:var(--acc2)}
+.gate-error{font-size:12px;color:var(--acc);height:20px;margin-top:10px;opacity:0;transition:opacity .2s}
+.gate-error.show{opacity:1}
+.gate-foot{margin-top:30px;font-size:10.5px;color:var(--muted);letter-spacing:.16em}
+@keyframes gateShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.gate-card.shake{animation:gateShake .3s ease}

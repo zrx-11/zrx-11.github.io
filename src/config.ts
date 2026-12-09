@@ -59,8 +59,15 @@ const FILE_CONFIG_PATCH = loadLocalConfigPatch();
 const ENV_CONFIG_PATCH = parseEnvConfigPatch(import.meta.env.VITE_LOVE_CONFIG_JSON);
 const RAW_CONFIG: Config = deepMerge(deepMerge(DEFAULT_CONFIG, FILE_CONFIG_PATCH), ENV_CONFIG_PATCH);
 
-if (RAW_CONFIG.passwordConfig?.enabled && RAW_CONFIG.passwordConfig.password) {
-  RAW_CONFIG.passwordConfig.password = protectPassword(RAW_CONFIG.passwordConfig.password);
+if (RAW_CONFIG.passwordConfig?.enabled) {
+  if (RAW_CONFIG.passwordConfig.password) {
+    RAW_CONFIG.passwordConfig.password = protectPassword(RAW_CONFIG.passwordConfig.password);
+  }
+  if (Array.isArray(RAW_CONFIG.passwordConfig.passwords)) {
+    RAW_CONFIG.passwordConfig.passwords = RAW_CONFIG.passwordConfig.passwords
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .map((item) => protectPassword(item.trim()));
+  }
 }
 
 export const CONFIG: Config = RAW_CONFIG;

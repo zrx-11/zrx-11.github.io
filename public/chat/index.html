@@ -8,8 +8,31 @@
 <meta name="theme-color" content="#f6f1e7">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Serif+SC:wght@400;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>
+try{
+  var ok = localStorage.getItem("sg-chat-unlocked") === "1";
+  if(!ok){
+    var raw = localStorage.getItem("love-page-local-store");
+    if(raw){ var d = JSON.parse(raw); ok = !!(d && d.data && d.data.unlocked); }
+  }
+  if(ok){ document.documentElement.classList.add("unlocked"); localStorage.setItem("sg-chat-unlocked","1"); }
+}catch(e){}
+</script>
 </head>
 <body>
+<div id="gate">
+  <div class="gate-card">
+    <div class="gate-seal">❦</div>
+    <h1>私密纪念册</h1>
+    <p class="gate-sub">这一册，只给两个人看</p>
+    <form id="gate-form" autocomplete="off">
+      <input id="gate-input" type="password" placeholder="名字缩写" aria-label="密码" />
+      <button type="submit">打开</button>
+    </form>
+    <p class="gate-error" id="gate-error">不对，再想想</p>
+    <p class="gate-foot">拾光 · 赵瑞轩 × 高咏</p>
+  </div>
+</div>
 <div class="progress" id="prog"></div>
 <nav><div class="nav-in">
   <a class="nav-title" href="/" aria-label="返回拾光">← 拾光</a>
@@ -167,6 +190,5 @@
   <footer><span>赵瑞轩 × 高咏 · 数据纪念册</span><span><a href="/" style="color:inherit;text-decoration:none;border-bottom:1px solid var(--line)">回到拾光</a> · 2026.12.09</span></footer>
 </section>
 
-<script src="data.js"></script>
-<script src="app.js"></script>
+<script src="gate.js"></script>
 </body></html>

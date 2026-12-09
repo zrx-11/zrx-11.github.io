@@ -123,6 +123,8 @@ export interface PasswordBruteForceProtectionConfig {
 export interface PasswordConfig {
   enabled: boolean;
   password?: string;
+  /** 额外可用的密码（与 password 并列，任一匹配即可） */
+  passwords?: string[];
   hint?: string;
   successMessage?: string;
   errorMessage?: string;
