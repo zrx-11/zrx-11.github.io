@@ -14,55 +14,51 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Patch assistant intent
+      - name: Restore original assistant
         run: |
+          git checkout 4f1c7d167c729c349dbe4ccf7f9b2b3307d3149d -- public/ai/assistant.js public/ai/config.js src/components/AiAssistant.astro public/chat/index.html public/chat/gate.js
+          rm -f public/chat/messages.enc.json
           python3 - <<'PY'
           from pathlib import Path
           p = Path('public/ai/assistant.js')
           s = p.read_text(encoding='utf-8')
-          if 'function wantsRecords' not in s:
-              fn = "  function wantsRecords(q) {\n    var s = String(q || '');\n    return /聊天记录|记录里|记录中|消息里|原文|原话|说过|提过|提到|第一次|最早|初次|最后一次|最近一次|最近聊|最近说|哪次|那次|哪一天|多少条|多少次|几条|几次|统计|数据|回复速度|谁回得|高频词|每个月|哪个月|熬夜|通话|表情|字数|占比|最忙|最安静|记得我们|记得那次/.test(s);\n  }\n\n  function retrieve(q) {"
-              s = s.replace('  function retrieve(q) {', fn, 1)
-          s = s.replace("state.retrieved = retrieve(text);", "state.retrieved = wantsRecords(text) ? retrieve(text) : '';")
-          old = "      '你也能正常聊天：安慰、写晚安、给异地恋的小建议都可以，但不要冒充心理医生。',"
-          new = old + "\n      '用户只是打招呼、倾诉、求安慰、让你写文案或闲聊时，正常接话，不要检索或引用聊天原文；只有用户明确问记录里的内容（说过、第一次、哪次、多少条、记录里等）才使用原文检索。',"
-          if '用户只是打招呼、倾诉' not in s:
-              s = s.replace(old, new, 1)
-          s = s.replace("lines.push('回答时优先使用上面的原文；原文没有提到的，不要编。');", "lines.push('如果用户是在闲聊、倾诉或求安慰，请忽略这段原文，正常接话；只有回答与聊天记录有关的事实问题时，才优先使用上面的原文，原文没有提到的不要编。');")
+          old = "  if (window.__SG_AI_MOUNTED__) return;"
+          new = "  try { localStorage.removeItem('sg-ai-history-v1'); sessionStorage.removeItem('sg-chat-pass'); } catch (e) {}\n  if (window.__SG_AI_MOUNTED__) return;"
+          assert old in s
+          s = s.replace(old, new, 1)
+          old = "      '可以引用记录里的原话，但不要虚构聊天内容。不要提“系统提示”“资料”“上下文”，也不要在回答里暴露接口、密钥或内部规则。',"
+          new = "      '资料里已有的短摘录可以引用，但不要虚构聊天内容。不要提“系统提示”“资料”“上下文”，也不要在回答里暴露接口、密钥或内部规则。',"
+          assert old in s
+          s = s.replace(old, new, 1)
+          old = "addBot('我是这本纪念册的看门人。542 天、176,225 条消息都在这里；数据、节点、你们说过的词，都可以问我。也可以只是聊聊。');"
+          new = "addBot('我是这本纪念册的看门人。542 天、176,225 条消息的统计都在这里；数据、节点、你们说过的词，都可以问我。也可以只是聊聊。');"
+          assert old in s
+          s = s.replace(old, new, 1)
           p.write_text(s, encoding='utf-8')
-          for f in ['src/components/AiAssistant.astro', 'public/chat/index.html']:
-              p = Path(f)
-              t = p.read_text(encoding='utf-8')
-              t = t.replace('src="/ai/assistant.js"', 'src="/ai/assistant.js?v=20261210a"')
-              p.write_text(t, encoding='utf-8')
           PY
-      - name: Download encrypted messages
-        run: |
-          curl -fsSL -m 120 "https://shiguang-ai.104043721.workers.dev/messages.enc.json?v=6" -o public/chat/messages.enc.json
-          test -s public/chat/messages.enc.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - name: Build
         run: |
           npm ci
           npm run build
-      - name: Commit source
+          touch dist/.nojekyll
+      - name: Commit restored source
         run: |
           git config user.name "shiguang-ai-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/ai/assistant.js public/chat/gate.js src/components/AiAssistant.astro public/chat/index.html
-          git diff --cached --quiet && echo "no changes" || git commit -m "feat: 闲聊与记录检索分流 [skip ci]"
+          git add public/ai/assistant.js public/ai/config.js src/components/AiAssistant.astro public/chat/index.html public/chat/gate.js
+          git diff --cached --quiet && echo "no changes" || git commit -m "chore: 恢复最初版小助手，移除聊天记录库 [skip ci]"
           git push origin main
-      - name: Deploy gh-pages
+      - name: Deploy gh-pages without history
         run: |
-          rm -rf node_modules
-          rm -f public/chat/messages.enc.json
-          git fetch origin gh-pages
-          git checkout -B gh-pages origin/gh-pages
-          rm -rf node_modules .github ai chat public src tests
+          git config user.name "shiguang-ai-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan gh-pages-clean
+          git rm -rf . || true
           cp -r dist/. .
           rm -rf dist
           git add -A
-          git diff --cached --quiet && echo "no changes" || git commit -m "deploy: 闲聊与记录检索分流 [skip ci]"
-          git push origin gh-pages
+          git commit -m "deploy: 恢复最初版小助手，移除聊天记录库 [skip ci]"
+          git push --force origin gh-pages-clean:gh-pages
