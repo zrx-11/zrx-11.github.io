@@ -1,0 +1,185 @@
+---
+/**
+ * 聊天记录模块：把「拾光」与独立的聊天数据纪念册连起来。
+ * 纪念册本体是 public/chat/index.html（单文件、纯前端、不加载原始聊天内容）。
+ */
+const monthly = [
+  382, 3139, 6162, 7116, 10035, 9698, 5771, 6621, 5136, 9542, 11441, 12512,
+  11712, 8695, 8909, 16213, 16167, 21380, 5594,
+];
+
+const W = 320;
+const H = 84;
+const PAD = 4;
+const max = Math.max(...monthly);
+const stepX = (W - PAD * 2) / (monthly.length - 1);
+const points = monthly.map((v, i) => {
+  const x = PAD + i * stepX;
+  const y = H - PAD - (v / max) * (H - PAD * 2);
+  return [x, y] as const;
+});
+const line = points.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+const area = `${line} L${points[points.length - 1][0].toFixed(1)},${H} L${points[0][0].toFixed(1)},${H} Z`;
+const last = points[points.length - 2];
+
+const stats = [
+  { value: '176,225', label: '条消息' },
+  { value: '542', label: '天记录' },
+  { value: '125.7万', label: '个字' },
+  { value: '1,518', label: '最热闹一天' },
+];
+---
+
+<section class="w-full max-w-xl sm:max-w-2xl lg:max-w-3xl px-2 reveal" id="chatAlbumSection">
+  <h2 class="section-title">聊天记录</h2>
+  <a class="chat-card glass" href="/chat/" aria-label="打开聊天数据纪念册">
+    <div class="chat-head">
+      <div>
+        <p class="chat-kicker">2025.06.16 — 2026.12.09</p>
+        <p class="chat-title">我们把 542 天<br />存进了一本册子</p>
+      </div>
+      <span class="chat-badge">数据<br />纪念册</span>
+    </div>
+
+    <svg class="chat-spark" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="chatSparkFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.28"></stop>
+          <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"></stop>
+        </linearGradient>
+      </defs>
+      <path d={area} fill="url(#chatSparkFill)"></path>
+      <path d={line} fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"></path>
+      <circle cx={last[0]} cy={last[1]} r="2.6" fill="var(--accent-light)"></circle>
+    </svg>
+
+    <div class="chat-stats">
+      {stats.map((s) => (
+        <div class="chat-stat">
+          <span class="chat-stat-value">{s.value}</span>
+          <span class="chat-stat-label">{s.label}</span>
+        </div>
+      ))}
+    </div>
+
+    <span class="chat-cta">翻开这一册 <i>→</i></span>
+  </a>
+</section>
+
+<style is:inline>
+  .chat-card {
+    display: block;
+    position: relative;
+    padding: 22px 20px 18px;
+    border-radius: 18px;
+    text-decoration: none;
+    color: inherit;
+    overflow: hidden;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+  .chat-card::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(120% 90% at 88% 0%, rgba(176, 74, 60, 0.14), transparent 62%);
+  }
+  .chat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 34px rgba(142, 51, 39, 0.18);
+  }
+  .chat-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .chat-kicker {
+    font-family: var(--latin);
+    font-size: 0.68rem;
+    letter-spacing: 0.18em;
+    color: rgba(211, 176, 124, 0.75);
+    margin-bottom: 6px;
+  }
+  .chat-title {
+    font-family: var(--serif);
+    font-size: 1.32rem;
+    line-height: 1.7;
+    letter-spacing: 0.04em;
+    color: #f3ece1;
+  }
+  .chat-badge {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid rgba(211, 176, 124, 0.45);
+    color: var(--gilt-soft);
+    font-size: 0.6rem;
+    line-height: 1.35;
+    letter-spacing: 0.06em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .chat-spark {
+    display: block;
+    width: 100%;
+    height: 76px;
+    margin: 14px 0 12px;
+  }
+  .chat-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(211, 176, 124, 0.18);
+  }
+  .chat-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: flex-start;
+  }
+  .chat-stat-value {
+    font-family: var(--serif);
+    font-size: 0.98rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--accent-light);
+    white-space: nowrap;
+  }
+  .chat-stat-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.45);
+  }
+  .chat-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 16px;
+    font-size: 0.78rem;
+    letter-spacing: 0.12em;
+    color: var(--gilt-soft);
+  }
+  .chat-cta i {
+    font-style: normal;
+    transition: transform 0.25s ease;
+  }
+  .chat-card:hover .chat-cta i {
+    transform: translateX(4px);
+  }
+  [data-theme='light'] .chat-title { color: var(--ink); }
+  [data-theme='light'] .chat-kicker { color: rgba(124, 59, 48, 0.62); }
+  [data-theme='light'] .chat-badge { border-color: rgba(176, 133, 84, 0.5); color: var(--gilt); }
+  [data-theme='light'] .chat-stat-label { color: rgba(42, 36, 32, 0.52); }
+  [data-theme='light'] .chat-stats { border-top-color: rgba(176, 133, 84, 0.25); }
+  [data-theme='light'] .chat-cta { color: #8a5a33; }
+  @media (max-width: 420px) {
+    .chat-title { font-size: 1.16rem; }
+    .chat-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 8px; }
+    .chat-spark { height: 64px; }
+  }
+</style>
