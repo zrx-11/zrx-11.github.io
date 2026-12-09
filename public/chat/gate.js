@@ -51,7 +51,6 @@
     const hash = await digest(value);
     if (hash && HASHES.indexOf(hash) !== -1) {
       try { localStorage.setItem('sg-chat-unlocked', '1'); } catch (e) {}
-      try { sessionStorage.setItem('sg-chat-pass', value); } catch (e) {}
       document.documentElement.classList.add('unlocked');
       gate.remove();
       boot();
