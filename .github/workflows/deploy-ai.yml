@@ -1,0 +1,36 @@
+name: deploy-ai
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-ai.yml'
+permissions:
+  contents: write
+jobs:
+  deploy:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download package
+        run: |
+          curl -fsSL "https://aka.doubaocdn.com/s/JliB9jq3r7" -o /tmp/ai.zip
+          unzip -q /tmp/ai.zip -d /tmp/ai
+      - name: Update main
+        run: |
+          cp -r /tmp/ai/main/. .
+          git config user.name "shiguang-ai-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src public
+          git diff --cached --quiet && echo "no changes" || git commit -m "feat: 切换 DeepSeek 官方直连 [skip ci]"
+          git push origin main
+      - name: Update gh-pages
+        run: |
+          git fetch origin gh-pages
+          git checkout -B gh-pages origin/gh-pages
+          cp -r /tmp/ai/site/. .
+          git add index.html chat ai
+          git diff --cached --quiet && echo "no changes" || git commit -m "deploy: 切换 DeepSeek 官方直连 [skip ci]"
+          git push origin gh-pages
