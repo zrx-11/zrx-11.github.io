@@ -1,5 +1,6 @@
-/* 拾光小助手配置：endpoint 指向 Cloudflare Worker 转发 */
+/* 拾光小助手配置：浏览器直连 DeepSeek 官方 */
 window.SG_AI = {
-  endpoint: 'https://shiguang-ai.104043721.workers.dev/',
-  model: 'deepseek-flash'
+  endpoint: 'https://api.deepseek.com/chat/completions',
+  model: 'deepseek-flash',
+  key: 'sk-b1fff440fbae4567b9bcf24918874557'
 };
