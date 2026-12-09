@@ -37,7 +37,7 @@ jobs:
         run: |
           git fetch origin gh-pages
           git checkout -B gh-pages origin/gh-pages
-          rm -rf ai chat
+          rm -rf ai chat .github
           cp -r dist/. .
           git add -A
           git diff --cached --quiet && echo "no changes" || git commit -m "deploy: 加密原文检索与对话记录 [skip ci]"
