@@ -17,14 +17,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Download source
-        run: |
-          curl -fsSL -m 60 "https://shiguang-ai.104043721.workers.dev/enc-small.zip?v=4" -o /tmp/src.zip
-          unzip -q /tmp/src.zip -d /tmp/src
-          cp -r /tmp/src/public/. public/
       - name: Download encrypted messages
         run: |
-          curl -fsSL -m 120 "https://shiguang-ai.104043721.workers.dev/messages.enc.json?v=4" -o public/chat/messages.enc.json
+          curl -fsSL -m 120 "https://shiguang-ai.104043721.workers.dev/messages.enc.json?v=5" -o public/chat/messages.enc.json
           test -s public/chat/messages.enc.json
       - name: Build
         run: |
