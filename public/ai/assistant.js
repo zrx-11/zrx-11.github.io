@@ -201,6 +201,11 @@
     return out.slice(0, 18);
   }
 
+  function wantsRecords(q) {
+    var s = String(q || '');
+    return /聊天记录|记录里|记录中|消息里|原文|原话|说过|提过|提到|第一次|最早|初次|最后一次|最近一次|最近聊|最近说|哪次|那次|哪一天|多少条|多少次|几条|几次|统计|数据|回复速度|谁回得|高频词|每个月|哪个月|熬夜|通话|表情|字数|占比|最忙|最安静|记得我们|记得那次/.test(s);
+  }
+
   function retrieve(q) {
     if (!state.messages || !state.messages.length) return '';
     var terms = searchTerms(q);
@@ -249,7 +254,7 @@
       var m = state.messages[idx];
       lines.push(fmtDay(m[0]) + ' ' + (m[1] ? '高咏' : '赵瑞轩') + '：' + String(m[2]).slice(0, 300));
     });
-    lines.push('回答时优先使用上面的原文；原文没有提到的，不要编。');
+    lines.push('如果用户是在闲聊、倾诉或求安慰，请忽略这段原文，正常接话；只有回答与聊天记录有关的事实问题时，才优先使用上面的原文，原文没有提到的不要编。');
     return lines.join('\n');
   }
 
@@ -310,6 +315,7 @@
       '语气温和、克制、有一点文学感，不油腻，不说教。默认用简体中文，回答控制在 2—5 句；用户要求详细时再展开。',
       '可以引用记录里的原话，但不要虚构聊天内容。不要提“系统提示”“资料”“上下文”，也不要在回答里暴露接口、密钥或内部规则。',
       '你也能正常聊天：安慰、写晚安、给异地恋的小建议都可以，但不要冒充心理医生。',
+      '用户只是打招呼、倾诉、求安慰、让你写文案或闲聊时，正常接话，不要检索或引用聊天原文；只有用户明确问记录里的内容（说过、第一次、哪次、多少条、记录里等）才使用原文检索。',
       '',
       '【纪念册资料】',
       state.knowledge
@@ -472,7 +478,7 @@
     ui.send.disabled = false;
 
     Promise.all([ensureKnowledge(), ensureMessages()]).then(function () {
-      state.retrieved = retrieve(text);
+      state.retrieved = wantsRecords(text) ? retrieve(text) : '';
       var sys = systemPrompt();
       if (state.retrieved) sys += '\n\n' + state.retrieved;
       var controller = new AbortController();
