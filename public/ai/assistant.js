@@ -8,7 +8,7 @@
   var ENDPOINT = (cfg.endpoint || '').trim();
   var MODEL = (cfg.model || 'deepseek-flash').trim();
   var KEY = (cfg.key || '').trim();
-  var MSG_URL = (cfg.msgUrl || 'https://shiguang-ai.104043721.workers.dev/messages.enc.json').trim();
+  var MSG_URL = (cfg.msgUrl || '/chat/messages.enc.json').trim();
   var HISTORY_KEY = 'sg-ai-history-v1';
 
   function readHistory() {
