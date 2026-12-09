@@ -8,6 +8,22 @@
   var ENDPOINT = (cfg.endpoint || '').trim();
   var MODEL = (cfg.model || 'deepseek-flash').trim();
   var KEY = (cfg.key || '').trim();
+  var MSG_URL = (cfg.msgUrl || 'https://shiguang-ai.104043721.workers.dev/messages.enc.json').trim();
+  var HISTORY_KEY = 'sg-ai-history-v1';
+
+  function readHistory() {
+    try {
+      var a = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      if (!Array.isArray(a)) return [];
+      return a.filter(function (m) {
+        return m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content;
+      }).slice(-40);
+    } catch (e) { return []; }
+  }
+
+  function saveHistory() {
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history.slice(-40))); } catch (e) {}
+  }
 
   var STARTERS = [
     '哪个月聊得最多？',
@@ -16,7 +32,11 @@
     '写一句异地恋的晚安'
   ];
 
-  var state = { open: false, busy: false, mounted: false, controller: null, knowledge: '', history: [] };
+  var state = {
+    open: false, busy: false, mounted: false, controller: null,
+    knowledge: '', history: readHistory(), messages: null, msgLower: null,
+    msgLoading: null, msgError: '', retrieved: ''
+  };
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, function (c) {
@@ -43,6 +63,194 @@
       s.onerror = function () { resolve(null); };
       document.head.appendChild(s);
     });
+  }
+
+  function b64Bytes(s) {
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function fmtDay(ts) {
+    var d = new Date(ts * 60000);
+    return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function passCandidates() {
+    var out = [];
+    try {
+      var raw = localStorage.getItem('love-page-local-store');
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && d.data && d.data.unlocked) out.push(String(d.data.unlocked));
+      }
+    } catch (e) {}
+    try {
+      var s = sessionStorage.getItem('sg-chat-pass');
+      if (s) out.push(String(s));
+    } catch (e) {}
+    out.push('zrx', 'gy');
+    return out.filter(function (v, i) { return v && out.indexOf(v) === i; });
+  }
+
+  function deriveKek(pw, salt) {
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveKey']).then(function (base) {
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: salt, iterations: 210000, hash: 'SHA-256' },
+        base,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['decrypt']
+      );
+    });
+  }
+
+  function decryptMessages(env) {
+    if (!(window.crypto && crypto.subtle)) return Promise.reject(new Error('浏览器不支持 WebCrypto'));
+    if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('浏览器不支持解压'));
+    var salt = b64Bytes(env.salt);
+    var dataIv = b64Bytes(env.iv);
+    var data = b64Bytes(env.data);
+    var passwords = passCandidates();
+    var idx = 0;
+
+    function nextPassword() {
+      if (idx >= passwords.length) return Promise.reject(new Error('密码不匹配'));
+      var pw = passwords[idx++];
+      return deriveKek(pw, salt).then(function (kek) {
+        var keyIdx = 0;
+        function nextKey() {
+          if (keyIdx >= env.keys.length) return nextPassword();
+          var k = env.keys[keyIdx++];
+          return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64Bytes(k.iv) }, kek, b64Bytes(k.w)).then(function (rawKey) {
+            return crypto.subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['decrypt']);
+          }).then(function (key) {
+            return crypto.subtle.decrypt({ name: 'AES-GCM', iv: dataIv }, key, data);
+          }).then(function (plain) {
+            return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+          }).then(function (text) {
+            return JSON.parse(text);
+          }).catch(function () { return nextKey(); });
+        }
+        return nextKey();
+      }).catch(function () { return nextPassword(); });
+    }
+    return nextPassword();
+  }
+
+  function ensureMessages() {
+    if (state.messages && state.messages.length) return Promise.resolve(state.messages);
+    if (state.msgLoading) return state.msgLoading;
+    if (ui.sub) ui.sub.textContent = '正在打开加密聊天记录…';
+    state.msgLoading = fetch(MSG_URL + '?v=1', { cache: 'force-cache' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(decryptMessages)
+      .then(function (list) {
+        if (!Array.isArray(list) || !list.length) throw new Error('记录为空');
+        state.messages = list;
+        state.msgLower = list.map(function (m) { return String(m[2] || '').toLowerCase(); });
+        if (ui.sub) ui.sub.textContent = '已接通 ' + num(list.length) + ' 条聊天原文';
+        return list;
+      })
+      .catch(function (err) {
+        state.msgError = err && err.message ? err.message : '解密失败';
+        state.msgLoading = null;
+        if (ui.sub) ui.sub.textContent = '原文库没解开，先按统计回答';
+        return null;
+      });
+    return state.msgLoading;
+  }
+
+  function searchTerms(q) {
+    var stop = {
+      '我们': 1, '你们': 1, '他们': 1, '你': 1, '我': 1, '他': 1, '她': 1,
+      '的': 1, '了': 1, '吗': 1, '呢': 1, '啊': 1, '是': 1, '在': 1, '有': 1,
+      '和': 1, '跟': 1, '说': 1, '说过': 1, '聊': 1, '聊天': 1, '记录': 1,
+      '时候': 1, '哪': 1, '哪个': 1, '什么': 1, '多少': 1, '几': 1, '次': 1,
+      '第一次': 1, '最早': 1, '初次': 1, '最近': 1, '最后': 1, '那次': 1, '那句': 1,
+      '原话': 1, '找': 1, '查': 1, '看看': 1, '帮我': 1, '告诉': 1, '一下': 1,
+      '里面': 1, '有没有': 1, '记得': 1, '还': 1, '都': 1, '就': 1, '又': 1
+    };
+    var s = String(q || '').toLowerCase()
+      .replace(/[\s，。！？、,.!?;；:：""''（）()【】\[\]…—\-]+/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    var cleaned = s;
+    Object.keys(stop).sort(function (a, b) { return b.length - a.length; }).forEach(function (w) {
+      cleaned = cleaned.split(w).join(' ');
+    });
+    cleaned = cleaned.replace(/\s+/g, ' ').trim();
+    var parts = cleaned.split(' '), out = [];
+    function add(t) {
+      if (t && t.length >= 2 && !stop[t] && out.indexOf(t) < 0) out.push(t);
+    }
+    add(cleaned.replace(/\s/g, ''));
+    parts.forEach(function (p) {
+      if (!p) return;
+      if (/^[a-z0-9]+$/.test(p)) { add(p); return; }
+      var max = Math.min(4, p.length);
+      for (var len = 2; len <= max; len++) {
+        for (var i = 0; i + len <= p.length; i++) add(p.slice(i, i + len));
+      }
+    });
+    return out.slice(0, 18);
+  }
+
+  function retrieve(q) {
+    if (!state.messages || !state.messages.length) return '';
+    var terms = searchTerms(q);
+    if (!terms.length) return '';
+    var lower = state.msgLower;
+    var full = String(q || '').toLowerCase().replace(/[\s，。！？、,.!?;；:：""''（）()【】\[\]…—\-]+/g, '');
+    var senderFilter = /她|咏/.test(q) ? 1 : (/他|轩/.test(q) ? 0 : -1);
+    var first = /第一次|最早|初次/.test(q);
+    var last = /最近|最后一次|最后/.test(q);
+    var hits = [], total = 0, counts = terms.map(function () { return 0; });
+
+    for (var i = 0; i < lower.length; i++) {
+      if (senderFilter >= 0 && state.messages[i][1] !== senderFilter) continue;
+      var t = lower[i], sc = 0;
+      if (full.length >= 2 && t.indexOf(full) >= 0) sc += 30;
+      for (var j = 0; j < terms.length; j++) {
+        var term = terms[j], pos = t.indexOf(term);
+        if (pos >= 0) {
+          var c = 0;
+          while (pos >= 0 && c < 8) { c++; pos = t.indexOf(term, pos + term.length); }
+          counts[j] += c;
+          sc += (1 + Math.max(0, term.length - 2) * 1.2) * (1 + c * 0.6);
+        }
+      }
+      if (sc > 0) { total++; hits.push([sc, i]); }
+    }
+    if (!hits.length) return '【聊天原文检索】没有检索到包含“' + q + '”的原文。';
+
+    var primary = 0;
+    for (var k = 1; k < counts.length; k++) if (counts[k] > counts[primary]) primary = k;
+
+    var picked;
+    if (first || last) {
+      hits.sort(function (a, b) {
+        return first ? state.messages[a[1]][0] - state.messages[b[1]][0] : state.messages[b[1]][0] - state.messages[a[1]][0];
+      });
+      picked = hits.slice(0, 3).map(function (x) { return x[1]; });
+    } else {
+      hits.sort(function (a, b) { return b[0] - a[0]; });
+      picked = hits.slice(0, 8).map(function (x) { return x[1]; });
+      picked.sort(function (a, b) { return state.messages[a][0] - state.messages[b][0]; });
+    }
+
+    var lines = ['【这次从聊天记录原文里检索到的内容】', '关键词：' + terms.join('、') + '；共匹配 ' + num(total) + ' 条；其中「' + terms[primary] + '」出现 ' + num(counts[primary]) + ' 条。'];
+    picked.forEach(function (idx) {
+      var m = state.messages[idx];
+      lines.push(fmtDay(m[0]) + ' ' + (m[1] ? '高咏' : '赵瑞轩') + '：' + String(m[2]).slice(0, 300));
+    });
+    lines.push('回答时优先使用上面的原文；原文没有提到的，不要编。');
+    return lines.join('\n');
   }
 
   function buildKnowledge(d) {
@@ -133,7 +341,7 @@
       '<div id="sg-ai-msgs"></div>',
       '<div id="sg-ai-chips"></div>',
       '<form id="sg-ai-form"><textarea id="sg-ai-input" rows="1" placeholder="问点什么…" aria-label="输入问题"></textarea><button id="sg-ai-send" type="submit">发送</button></form>',
-      '<div id="sg-ai-foot">回答由 AI 生成，数据以纪念册为准 · <button type="button" id="sg-ai-clear">清空对话</button></div>'
+      '<div id="sg-ai-foot">回答由 AI 生成，数据以纪念册为准 · <button type="button" id="sg-ai-export">导出对话</button> · <button type="button" id="sg-ai-clear">清空对话</button></div>'
     ].join('');
 
     root.appendChild(panel); root.appendChild(fab);
@@ -144,6 +352,7 @@
     ui.chips = panel.querySelector('#sg-ai-chips');
     ui.input = panel.querySelector('#sg-ai-input');
     ui.send = panel.querySelector('#sg-ai-send');
+    ui.sub = panel.querySelector('#sg-ai-sub');
 
     STARTERS.forEach(function (q) {
       var b = el('button', 'sg-chip', esc(q)); b.type = 'button';
@@ -154,6 +363,7 @@
     fab.addEventListener('click', toggle);
     panel.querySelector('#sg-ai-close').addEventListener('click', close);
     panel.querySelector('#sg-ai-clear').addEventListener('click', clear);
+    panel.querySelector('#sg-ai-export').addEventListener('click', exportHistory);
     panel.querySelector('#sg-ai-form').addEventListener('submit', function (e) {
       e.preventDefault();
       if (state.busy) { if (state.controller) state.controller.abort(); return; }
@@ -169,7 +379,11 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && state.open) close(); });
 
-    addBot('我是这本纪念册的看门人。542 天、176,225 条消息都在这里；数据、节点、你们说过的词，都可以问我。也可以只是聊聊。');
+    if (state.history.length) {
+      state.history.forEach(function (m) { addMsg(m.role === 'user' ? 'user' : 'bot', m.content); });
+    } else {
+      addBot('我是这本纪念册的看门人。542 天、176,225 条消息都在这里；数据、节点、你们说过的词，都可以问我。也可以只是聊聊。');
+    }
   }
 
   function toggle() { state.open ? close() : open(); }
@@ -181,6 +395,7 @@
     if (window.innerWidth <= 560) document.body.style.overflow = 'hidden';
     setTimeout(function () { ui.input.focus(); }, 120);
     ensureKnowledge();
+    ensureMessages();
   }
 
   function close() {
@@ -192,8 +407,29 @@
 
   function clear() {
     state.history = [];
+    state.retrieved = '';
+    try { localStorage.removeItem(HISTORY_KEY); } catch (e) {}
     ui.msgs.innerHTML = '';
     addBot('重新开始。想问什么？');
+  }
+
+  function exportHistory() {
+    if (!state.history.length) {
+      addBot('还没有对话记录，先聊两句吧。');
+      return;
+    }
+    var lines = state.history.map(function (m) {
+      var d = new Date(m.t || Date.now());
+      var stamp = d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+      return '[' + stamp + '] ' + (m.role === 'user' ? '我' : '拾光小助手') + '：\n' + m.content;
+    });
+    var blob = new Blob([lines.join('\n\n')], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '拾光小助手对话.txt';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
   function addMsg(role, text) {
@@ -226,7 +462,8 @@
     ui.input.value = '';
     ui.input.style.height = 'auto';
     addMsg('user', text);
-    state.history.push({ role: 'user', content: text });
+    state.history.push({ role: 'user', content: text, t: Date.now() });
+    saveHistory();
     var bubble = addMsg('bot', '');
     bubble.innerHTML = '<span class="cur"></span>';
 
@@ -234,13 +471,16 @@
     ui.send.textContent = '停止';
     ui.send.disabled = false;
 
-    ensureKnowledge().then(function () {
+    Promise.all([ensureKnowledge(), ensureMessages()]).then(function () {
+      state.retrieved = retrieve(text);
+      var sys = systemPrompt();
+      if (state.retrieved) sys += '\n\n' + state.retrieved;
       var controller = new AbortController();
       state.controller = controller;
       var timeout = setTimeout(function () { controller.abort(); }, 90000);
       var payload = {
         model: MODEL,
-        messages: [{ role: 'system', content: systemPrompt() }].concat(state.history.slice(-12)),
+        messages: [{ role: 'system', content: sys }].concat(state.history.slice(-12)),
         stream: true,
         reasoning_effort: 'none',
         temperature: 0.8,
@@ -341,7 +581,8 @@
   function finish(bubble, text) {
     bubble.innerHTML = fmt(text || '');
     ui.msgs.scrollTop = ui.msgs.scrollHeight;
-    state.history.push({ role: 'assistant', content: text || '' });
+    state.history.push({ role: 'assistant', content: text || '', t: Date.now() });
+    saveHistory();
   }
 
   function canShow() {
