@@ -33,6 +33,11 @@ jobs:
               s = s.replace(old, new, 1)
           s = s.replace("lines.push('回答时优先使用上面的原文；原文没有提到的，不要编。');", "lines.push('如果用户是在闲聊、倾诉或求安慰，请忽略这段原文，正常接话；只有回答与聊天记录有关的事实问题时，才优先使用上面的原文，原文没有提到的不要编。');")
           p.write_text(s, encoding='utf-8')
+          for f in ['src/components/AiAssistant.astro', 'public/chat/index.html']:
+              p = Path(f)
+              t = p.read_text(encoding='utf-8')
+              t = t.replace('src="/ai/assistant.js"', 'src="/ai/assistant.js?v=20261210a"')
+              p.write_text(t, encoding='utf-8')
           PY
       - name: Download encrypted messages
         run: |
@@ -46,7 +51,7 @@ jobs:
         run: |
           git config user.name "shiguang-ai-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/ai/assistant.js public/chat/gate.js
+          git add public/ai/assistant.js public/chat/gate.js src/components/AiAssistant.astro public/chat/index.html
           git diff --cached --quiet && echo "no changes" || git commit -m "feat: 闲聊与记录检索分流 [skip ci]"
           git push origin main
       - name: Deploy gh-pages
